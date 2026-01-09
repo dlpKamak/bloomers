@@ -1,9 +1,10 @@
 import java.io.IOException;
-import javax.swing.*;                                                                                                                                       
-import java.awt.*;                                                                                                                                          
+import javax.swing.*;                                                                        
+import java.awt.*;                                                                         
 import java.awt.event.*;          
 import java.io.File;
 import javax.imageio.ImageIO;
+
 class Front extends JFrame implements MouseListener
 {   
     public int x,y;
@@ -14,78 +15,50 @@ class Front extends JFrame implements MouseListener
         setSize(700, 1400);
         final ImageComponent c1 = new ImageComponent();
         add(c1);
-        this.addMouseListener(new MouseListener(){
-
-            public void mouseClicked(MouseEvent e) 
-            {
-                x=e.getX();
-                System.out.println(x);
-                y=e.getY();
-                System.out.println(y);
-                if((x>=530)&&(x<=575)&&(y>=320)&&(y<=355))
-                {
-                    System.out.println("Start Game");
-                }
-                else
-                {
-                    System.out.println("Nope");
-                }
-                throw new UnsupportedOperationException("Not supported yet.");
-            }
-
-            public void mousePressed(MouseEvent e) {
-                throw new UnsupportedOperationException("Not supported yet.");
-            }
-
-            public void mouseReleased(MouseEvent e) {
-                throw new UnsupportedOperationException("Not supported yet.");
-            }
-
-            public void mouseEntered(MouseEvent e) {
-                throw new UnsupportedOperationException("Not supported yet.");
-            }
-
-            public void mouseExited(MouseEvent e) {
-                throw new UnsupportedOperationException("Not supported yet.");
-            }
-        });
-       
+        this.addMouseListener(this);
     }
     
 
-
     public void mouseClicked(MouseEvent e) {
-        throw new UnsupportedOperationException("Not supported yet.");
+        x = e.getX();
+        y = e.getY();
+        System.out.println("mouseClicked: " + x + "," + y);
+        if ((x >= 530) && (x <= 575) && (y >= 320) && (y <= 355)) {
+            System.out.println("Start Game");
+            // TODO: trigger start of the game (e.g. notify ImageComponent or other controller)
+        } else {
+            System.out.println("Nope");
+        }
     }
 
     public void mousePressed(MouseEvent e) {
-        throw new UnsupportedOperationException("Not supported yet.");
+        // no-op
     }
 
     public void mouseReleased(MouseEvent e) {
-        throw new UnsupportedOperationException("Not supported yet.");
+        // no-op
     }
 
     public void mouseEntered(MouseEvent e) {
-        throw new UnsupportedOperationException("Not supported yet.");
+        // no-op
     }
 
     public void mouseExited(MouseEvent e) {
-        throw new UnsupportedOperationException("Not supported yet.");
+        // no-op
     }
   
 }
 class ImageComponent extends JComponent
 {
 public ImageComponent()
-	{
-	try
-	{ image = ImageIO.read(new File("Front.bmp"));
+    {
+    try
+    { image = ImageIO.read(new File("Front.bmp"));
         }
         catch (IOException e)
-	{
-		e.printStackTrace();
-	}
+    {
+        e.printStackTrace();
+    }
         
         }
     @Override
