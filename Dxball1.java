@@ -1,506 +1,252 @@
 import java.awt.*;
 import java.awt.event.*;
-import java.applet.*;
 import javax.swing.*;
-import javax.swing.event.*;
 
 /*
-<applet code="Dxball1.class" width=670 height=300>
-</applet>
+ A refactored Dxball1 converted from an old Applet-style implementation to a
+ standalone Swing component with the same public lifecycle methods used by the
+ DxballLauncher. The implementation is intentionally self-contained (Ball,
+ RectBlock, Bar, Message) so it compiles standalone.
 */
-public class Dxball1 extends Applet implements
-Runnable,KeyListener,MouseListener
-{
-	Thread th;
-	static	Rectangle ob[] = new Rectangle[30];
-	Ball ball;
-	Bar bar;
-	Message mes;
-	int i,j;
-	int x = 1;
-	int y=1;
-	int z = 0;
-	int xx,yy1,zz;
-	int b,b1;
-	int flag;
-	//static int yy=0;
-	boolean runing=true;
-	Image dbimage;
-	Graphics dbg;
-	int c1,c2,c3,c4;
-	int flagg=1;
-	//int ballCheck=0;
-	String ss = "";
-	String ss1="";
-	String me = "";
-	static int score = 0;
+public class Dxball1 extends JPanel implements Runnable, KeyListener, MouseListener {
+    // allow external launcher access if needed
+    public Thread th;
 
-	static Font ff;
-	TextArea ta;
+    private RectBlock[] blocks = new RectBlock[24];
+    private Ball ball;
+    private Bar bar;
+    private Message mes;
 
-	public void start()
-	{
-		th = new Thread(this);
-		runing = false;
-		//th.start();
-	}
-	public void stop()
-	{
+    private volatile boolean running = false; // game loop running flag
+    private volatile boolean started = false; // game started by user
 
-		runing = true;
-		th = null;
-	}
-	public void run()
-		{
+    private Image dbImage;
 
-			for(; ;)
-			{
-				if(ball.over())
-				{
-					ss = "Game Over!!!!!";
-					ss1 = "You have loss the game";
-					repaint();
-					System.out.print("braek");
-					break;
+    private String statusLine = "";
+    private static Font ff = new Font("Arial", Font.BOLD, 20);
+    private int score = 0;
 
-				}
-				try
-				{	Thread.sleep(20);
-					if(runing)break;
+    public Dxball1() {
+        setPreferredSize(new Dimension(670, 340));
+        setBackground(Color.DARK_GRAY);
+        setFocusable(true);
+        addKeyListener(this);
+        addMouseListener(this);
+        init();
+    }
 
-					int tempx=Ball.flagx;
-					int tempy=Ball.flagy;
-					if (tempx==1)
-						ball.move();
+    // keep compatibility with Applet-style lifecycle used by the launcher
+    public void init() {
+        // create blocks: 8 columns x 3 rows (24 blocks)
+        int startX = 30;
+        int startY = 30;
+        int col = 0;
+        for (int c = 0; c < 8; c++) {
+            int x = startX + c * 50;
+            for (int r = 0; r < 3; r++) {
+                int idx = c * 3 + r;
+                blocks[idx] = new RectBlock(x, startY + r * 20);
+                blocks[idx].visible = true;
+            }
+        }
 
-					else
-						ball.move1();
-					if(tempy==1)
-						ball.move2();
-					else
-						ball.move3();
-					if(tempy==1)
-						ball.move();
-					else
-						ball.move3();
+        mes = new Message();
+        ball = new Ball(90, 250);
+        bar = new Bar(70);
 
-					repaint();
+        score = 0;
+        statusLine = "Click to start";
+    }
 
-				}
+    public void start() {
+        // create thread but don't start until user clicks (preserve original behavior)
+        if (th == null || !th.isAlive()) {
+            th = new Thread(this, "Dxball-Thread");
+        }
+        // don't start here; mousePressed will start the thread so the user has control
+    }
 
-				catch(InterruptedException ie)
-				{
-					ie.printStackTrace();
-				}
-			}
-		}
-	public void init()
-	{
-		/*me ="
-THIS IS A DXBALL GAME.
+    public void stop() {
+        running = false;
+        // thread will exit
+    }
 
-"+
-		"
-This Game is Devlopped by 
- Md.Mujibur Rahman
-"+
-		" University of DIU
- BATCH 9th ROLL 9007
-"+
-		" Created by Mujibur's Group
-"+
-		"
-     HOW TO PLAY
-"+
-		"
- 	Level 1:   
+    @Override
+    public void run() {
+        running = true;
+        while (running) {
+            try {
+                Thread.sleep(20);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
 
-First You press mouse 
-"+
-		"when you press mouse the the ball is moved
- "+
-		"Then Score will be increase
-"+
-		"
- Control the bar for using left arrow and right arrow
-"+
-		"the  Ball moved Randomly
-"+
-		"If the ball hits the Rectangle 
-"+
-		"Then Score will Increase 
-"+
-		"if the ball is passed the bar level 
-"+
-		"Game will be over and Game is finished";
+            if (!started) continue; // wait until user starts the game (mouse click)
 
-		setLayout(null);
-		ta = new TextArea(me);
-		ta.setBounds(470,120,150,150);
-		ta.setEditable(false);
-		add(ta);*/
-		int xx=30,mm=30;
-		for(int i =0 ;i<24;i=i+3)
-		{
-			ob[i] = new Rectangle(xx,mm);
-			ob[i].display=true;
-			mm=mm+20;
-			ob[i+1] = new Rectangle(xx,mm);
-			ob[i+1].display=true;
-			mm=mm+20;
-			ob[i+2] = new Rectangle(xx,mm);
-			ob[i+2].display=true;
-			xx=xx+50;
-			mm = 30;
+            // move ball
+            ball.update();
 
+            // collisions
+            // wall collisions
+            if (ball.x <= 0 || ball.x >= 410) {
+                ball.dx = -ball.dx;
+            }
+            if (ball.y <= 0) {
+                ball.dy = -ball.dy;
+            }
 
-		}
+            // bar collision
+            if (ball.getRect().intersects(bar.getRect())) {
+                ball.dy = -Math.abs(ball.dy);
+                // nudge ball up so it doesn't get stuck inside the bar
+                ball.y = bar.y - ball.size - 1;
+            }
 
-		mes =new Message();
+            // block collisions
+            for (int i = 0; i < blocks.length; i++) {
+                RectBlock b = blocks[i];
+                if (b != null && b.visible && ball.getRect().intersects(b.getRect())) {
+                    b.visible = false;
+                    score += 10;
+                    // reflect ball's vertical direction
+                    ball.dy = -ball.dy;
+                    break;
+                }
+            }
 
-		ball = new Ball(90,250);
-		bar = new Bar(70);
+            // check lose condition (ball below bar)
+            if (ball.y > getHeight()) {
+                statusLine = "Game Over!";
+                started = false;
+                running = false;
+            }
 
-		ff = new Font("arial",Font.BOLD,20);
+            // check win condition
+            boolean anyVisible = false;
+            for (RectBlock b : blocks) {
+                if (b != null && b.visible) { anyVisible = true; break; }
+            }
+            if (!anyVisible) {
+                statusLine = "You Won!";
+                started = false;
+                running = false;
+            }
 
-		this.addKeyListener(this);
-		this.addMouseListener(this);
-	}
+            repaint();
+        }
+    }
 
-	public void paint(Graphics g)
-	{
+    @Override
+    protected void paintComponent(Graphics g) {
+        super.paintComponent(g);
+        Graphics2D g2 = (Graphics2D) g;
 
-		int count=0;
-		for(int i=0;i<24;i++)
-		{
-			if(ob[i].display==false)
-				count++;
-		}
-		if(count==24)
-		{
-			mes.mess(g);
-			return;
-		}
-		g.setFont(new Font("arial",Font.PLAIN,15));
-		g.setColor(Color.gray);
-		g.fillRect(470,30,150,70);
-		g.setColor(Color.blue);
-		g.drawString("Score:  "+score,480,50);
-		g.drawString("Status:"+Ball.over,480,70);
-		g.drawString("Life:  "+Ball.life,480,90);
-		//g.drawString(""+Bar.yy,455,50);
-		g.setColor(Color.black);
-		g.fillRect(20,20,410,300);
-		g.setColor(Color.red);
-		g.setFont(ff);
-		g.drawString(ss,100,200);
-		g.drawString(ss1,100,230);
-		g.setColor(Color.red);
-		for(int j = 0;j<24;j++)
-		{
-			if(ob[j].display==false)
-			{
-				continue;
-			}
-			System.out.print("
- check   false  :  "+ob[j].display);
-			if(ob[j].display==true)
-			{
-				breaking(j) ;
+        // HUD
+        g2.setFont(new Font("Arial", Font.PLAIN, 14));
+        g2.setColor(Color.LIGHT_GRAY);
+        g2.drawString("Score: " + score, 480, 50);
+        g2.drawString("Status: " + statusLine, 480, 70);
 
-			}
-			if(ob[j].display==true)
-				ob[j].ppaint(g);
+        // play area
+        g2.setColor(Color.BLACK);
+        g2.fillRect(20, 20, 410, 300);
 
+        // draw blocks
+        for (RectBlock b : blocks) {
+            if (b != null && b.visible) b.paint(g2);
+        }
 
-		}
+        // draw ball and bar
+        ball.paint(g2);
+        bar.paint(g2);
 
-		ball.bpaint(g);
-		bar.barpaint(g);
+        // draw messages
+        g2.setFont(ff);
+        g2.setColor(Color.RED);
+        if (!started && !running) {
+            g2.drawString(statusLine, 100, 200);
+        }
+    }
 
-	}
+    // KeyListener
+    public void keyTyped(KeyEvent e) {}
+    public void keyReleased(KeyEvent e) {}
+    public void keyPressed(KeyEvent e) {
+        int code = e.getKeyCode();
+        if (code == KeyEvent.VK_LEFT) {
+            bar.x = Math.max(25, bar.x - 10);
+            repaint();
+        } else if (code == KeyEvent.VK_RIGHT) {
+            bar.x = Math.min(365, bar.x + 10);
+            repaint();
+        }
+    }
 
+    // MouseListener: start game on click
+    public void mousePressed(MouseEvent e) {
+        if (!started) {
+            started = true;
+            statusLine = "Running";
+            // ensure thread is started exactly once
+            if (th == null || !th.isAlive()) {
+                th = new Thread(this, "Dxball-Thread");
+                th.start();
+            } else {
+                // if thread exists but was stopped, create and start a fresh one
+                if (!th.isAlive()) {
+                    th = new Thread(this, "Dxball-Thread");
+                    th.start();
+                }
+            }
+        }
+    }
+    public void mouseClicked(MouseEvent e) {}
+    public void mouseReleased(MouseEvent e) {}
+    public void mouseEntered(MouseEvent e) {}
+    public void mouseExited(MouseEvent e) {}
 
-	public void keyTyped(KeyEvent k)
-	{
-	}
-	public void keyReleased(KeyEvent k)
-	{
+    // --- inner classes ---
+    static class RectBlock {
+        int x, y; int w = 40; int h = 15; boolean visible = true;
+        RectBlock(int x, int y) { this.x = x; this.y = y; }
+        Rectangle getRect() { return new Rectangle(x, y, w, h); }
+        void paint(Graphics2D g) {
+            g.setColor(Color.ORANGE);
+            g.fillRect(x, y, w, h);
+            g.setColor(Color.DARK_GRAY);
+            g.drawRect(x, y, w, h);
+        }
+    }
 
-	}
+    class Ball {
+        int x, y; int size = 8; int dx = 2; int dy = -2;
+        Ball(int x, int y) { this.x = x; this.y = y; }
+        Rectangle getRect() { return new Rectangle(x, y, size, size); }
+        void update() { x += dx; y += dy; }
+        void paint(Graphics2D g) {
+            g.setColor(Color.WHITE);
+            g.fillOval(x, y, size, size);
+        }
+    }
 
-	public void  keyPressed(KeyEvent k)
-	{
-		int R =k.getKeyCode();
-		if(R==k.VK_LEFT)
-		{
-			if(bar.yy > 25)
-				bar.yy=bar.yy-10;
-			System.out.println("Left");
-			repaint();
+    class Bar {
+        int x; int y = 270; int w = 60; int h = 10;
+        Bar(int x) { this.x = x; }
+        Rectangle getRect() { return new Rectangle(x, y, w, h); }
+        void paint(Graphics2D g) {
+            g.setColor(Color.GRAY);
+            g.fillRect(x, y, w, h);
+        }
+    }
 
-		}
-		if(R==k.VK_RIGHT)
-		{
-			if(bar.yy < 365 )
-			{
-				bar.yy=bar.yy+10;
-			}
-			System.out.println("Right");
-			repaint();
-
-
-
-
-		}
-
-	}
-	public void mousePressed(MouseEvent me)
-	{
-		th.start();
-	}
-	public void mouseReleased(MouseEvent me)
-	{
-
-	}
-	public void mouseClicked(MouseEvent me)
-	{
-
-	}
-	public void mouseExited(MouseEvent me)
-	{
-
-	}
-	public void mouseEntered(MouseEvent me)
-	{
-	}
-	public void update(Graphics g) //to remove flickering
-	{
-		if (dbimage==null)
-		{
-			dbimage=createImage(this.getSize().width,this.getSize().height);
-			dbg=dbimage.getGraphics();
-		}
-		dbg.setColor(getBackground());
-		dbg.fillRect(0,0,this.getSize().width,this.getSize().height);
-		dbg.setColor(getForeground());
-		paint(dbg);
-		g.drawImage(dbimage,0,0,this);
-
-	}
-
-
-	public boolean breaking(int i)
-	{
-			if(check(i))
-				return true;
-			else
-				return false;
-
-
-	}
-	public boolean check(int i)
-	{
-		int am,ami;
-		am = Math.abs(ball.x1-ob[i].x);
-		ami = Math.abs(ball.y1-ob[i].y);
-		if(am<20 && ami<20 )
-		{
-			ob[i].display=false;
-			score=score+10;
-			Ball.flagy=1;
-			return true;
-
-		}
-		else
-		{
-
-			return false;
-
-		}
-
-	}
-
-
-} //Class main is end
-
-
-
-
-class Rectangle
-{
-	int i;
-	int x,y;
-	Graphics g;
-	int ballCheck=0;
-	boolean display;
-	Rectangle(int m ,int n)
-	{
-
-		x = m;
-		y =n;
-	}
-	public void ppaint(Graphics g)
-	{
-		g.fillRect(x,y,40,10);
-
-	}
-
+    class Message {
+        void paint(Graphics2D g) {
+            g.setColor(Color.BLACK);
+            g.fillRect(0, 0, 400, 300);
+            g.setColor(Color.RED);
+            g.setFont(Dxball1.ff);
+            g.drawString("YOU HAVE WON THE GAME", 160, 180);
+            g.drawString("Your Score is:" + score, 160, 200);
+        }
+    }
 }
-
-class Ball
-{
-	static int flag=3;
-	static int flagx=1;
-	static int flagy=2;
-	static int Point = 0;
-	static String over="";
-	static int life=1;
-	int x,y,m;
-	int x1,y1;
-	Graphics g;
-	Ball(int a1,int a2)
-	{
-		x1 = a1;
-		y1 = a2;
-	}
-	public void bpaint(Graphics g)
-	{
-		//g.drawString("  y : "+y1,455,250);
-		if(20>=x1||x1>=410||y1<=20||y1>=260)   //checking boundaries
-		{
-
-			getflag();
-		}
-		g.setColor(Color.white);
-		g.fillOval(x1,y1,15,15);
-
-	}
-	public boolean over()
-	{
-		//System.out.println(""+y1);
-		if(y1>290)
-			return true;
-		else
-			return false;
-	}
-	public void move()
-	{
-		x1++;
-
-	}
-	public void move1()
-	{
-		x1--;
-
-	}
-	public void move2()
-	{
-		y1=y1+2;
-	}
-	public void move3()
-	{
-		y1=y1-2;
-	}
-
-	public void move4()
-	{
-		x1++;
-		y1--;
-	}
-
-	public void getflag()
-	{
-
-
-		if(x1<=20)  // check boundaries and ball motion
-		{
-			x1=20;
-			flagx=1;
-		}
-		if(x1>=410)
-		{
-			x1=410;
-			flagx=2;
-		}
-		if(y1<=20)
-		{
-			y1=20;
-			Point = Point +10;
-			flagy=1;
-		}
-		if(y1>=260)
-		{
-			if(Bar.yy>=x1||x1<=(Bar.yy+50))
-			{
-				System.out.print("/n /n true Bar.yy :"+Bar.yy+"
- Y1:"+y1);
-				System.out.print(" /n/n/n/ncheck ok");
-				y1=260;
-				flagy=2;
-			}
-			else
-			{
-				System.out.print("/n /n falseBar.yy :"+Bar.yy+"
- Y1:"+y1);
-				if(Bar.yy>260 && Bar.yy<200)
-				{
-					flag=2;
-					System.out.print("/n game over");
-				}
-				else
-				{
-					if(Bar.yy>290)
-					{
-					}
-					else
-					{
-						life=0;
-						System.out.print(Bar.yy);
-
-						over="LOSS GAME";
-					}
-				}
-
-			} //else1 end
-		}
-
-
-	}
-
-}//end class
-
-
-
-class Bar
-{
-	int ss;
-	static int yy=0;
-	int q;
-	static int pp;
-	Bar(int a)
-	{
-		yy=a+yy;
-	}
-	public void barpaint(Graphics g)
-	{
-		g.setColor(Color.gray);
-		g.fillRect(yy,270,60,10);
-
-	}
-}
-
-
-class Message
-{
-	public void mess(Graphics g)
-	{
-		g.setColor(Color.black);
-		g.fillRect(0,0,400,300);
-		g.setColor(Color.red);
-		g.setFont(Dxball1.ff);
-		g.drawString("YOU HAVE WON THE GAME",160,180);
-		g.drawString("Your Score is:"+Dxball1.score,160,200);
-
-	}
-}//dxball demo
